@@ -43,7 +43,7 @@ section{margin-bottom:14px;display:flex;flex-direction:column;gap:6px}
 #view canvas{display:block;touch-action:none}
 #view.drop::after{content:"Drop files to import";position:absolute;inset:10px;border:3px dashed var(--acc);border-radius:14px;display:grid;place-items:center;font-size:20px;background:#2f6fe022;pointer-events:none}
 .float{position:absolute;display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 4px 16px #0002;flex-wrap:wrap}
-#tools{top:10px;left:10px} #views{top:10px;right:10px;justify-content:flex-end;max-width:55%}
+#tools{top:10px;left:10px;max-width:calc(100% - 20px);z-index:2} #views{top:10px;right:10px;justify-content:flex-end;max-width:55%}
 #hint{position:absolute;left:12px;bottom:10px;right:12px;color:var(--mute);pointer-events:none}
 #empty{position:absolute;left:0;right:0;bottom:44px;text-align:center;color:var(--mute);pointer-events:none;padding:0 20px}
 #dist{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:8px;white-space:nowrap}
@@ -116,6 +116,7 @@ input.rename{flex:1;width:auto;padding:1px 4px!important}
 .opts{display:flex;gap:6px;flex-wrap:wrap;align-items:center} .opts select{width:auto} .opts input[type=number]{width:58px}
 .animating #hint,.animating #empty{display:none}
 .sim #left,.sim #tools,.sim #listwrap,.sim #top{opacity:.45;pointer-events:none}
+@media(min-width:861px) and (max-width:1500px){#views{top:auto;bottom:34px;max-width:calc(100% - 20px)} #empty,#dist{bottom:90px} .animating #views{bottom:110px}}
 </style>
 </head>
 <body>
@@ -150,6 +151,9 @@ input.rename{flex:1;width:auto;padding:1px 4px!important}
    <button data-mode="rotate" title="R">Rotate</button>
    <button data-mode="scale" title="S">Resize</button>
    <button data-mode="hole" title="Make and edit holes (H)">Hole</button>
+   <button data-act="multi" id="multi" aria-pressed="false" title="Tap several shapes to select them">Multi-select</button>
+   <button data-act="pickall" id="pickall" hidden>All</button>
+   <button data-act="picknone" id="picknone" hidden>None</button>
   </div>
   <div class="float" id="views">
    <button data-act="iso">3D</button><button data-act="top">Top</button><button data-act="front">Front</button><button data-act="side">Side</button>

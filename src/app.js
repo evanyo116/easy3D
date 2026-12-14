@@ -46,7 +46,7 @@ function applyTheme() { document.documentElement.dataset.theme = settings.dark ?
 /* ================= document ================= */
 const geos = new Map(); // id -> {geo(shaded), pos}
 function addGeo(g, id = uid()) { geos.set(id, shadeGeo(g)); return id; }
-let selection = [], projectName = 'My model';
+let selection = [], projectName = 'My model', multiPick = false;
 const objects = () => content.children;
 
 function material(u) {
@@ -219,7 +219,7 @@ function addShape(kind, at) {
 }
 
 /* ================= actions ================= */
-const need = (n = 1) => { if (selection.length >= n) return true; toast(n > 1 ? `Select ${n} or more shapes first (Shift+click, or Ctrl+A).` : 'Select a shape first.'); return false; };
+const need = (n = 1) => { if (selection.length >= n) return true; toast(n > 1 ? `Select ${n} or more shapes first (use Multi-select).` : 'Select a shape first.'); return false; };
 function remove() { if (!need()) return; const gone = selection; select([]); gone.forEach(o => content.remove(o)); commit(); }
 let clipboard = [];
 function cloneRecs(recs, off) {
@@ -303,6 +303,14 @@ function makeArray(type, n, a, b) {
 function selectAll() { select(objects().filter(o => !o.userData.hidden && !o.userData.locked)); }
 function newProject() { createProject(); }
 
+/* pick several shapes without a keyboard */
+function toggleMulti() {
+  multiPick = !multiPick;
+  if (multiPick && (mode === 'hole' || measure.on)) { if (measure.on) toggleMeasure(); setMode('translate'); }
+  $('#multi').setAttribute('aria-pressed', multiPick); $('#pickall').hidden = $('#picknone').hidden = !multiPick;
+  hint(multiPick ? 'Tap shapes to add or remove them. Press Multi-select again when you are done.' : ''); renderProps();
+}
+
 /* ================= UI: panels ================= */
 function hint(t) { $('#hint').textContent = t; }
 let toastTimer;
@@ -319,13 +327,13 @@ function nameBox(value, done) {
   i.onblur = () => end(true); i.onclick = e => e.stopPropagation(); setTimeout(() => { i.focus(); i.select(); }); return i;
 }
 function clickRow(o, e) {
-  const set = expand(o), add = e.shiftKey || e.ctrlKey || e.metaKey;
+  const set = expand(o), add = multiPick || e.shiftKey || e.ctrlKey || e.metaKey;
   select(add ? (selection.includes(o) ? selection.filter(x => !set.includes(x)) : [...selection, ...set]) : set);
 }
 function shapeRow(o) {
   const u = o.userData;
   const row = el('div', { class: 'row' + (selection.includes(o) ? ' on' : '') + (u.folder ? ' in' : ''), title: sizeText(o), draggable: true,
-    onclick: e => { if (e.detail === 2) { renaming = u.id; renderList(); } else clickRow(o, e); },
+    onclick: e => { if (e.detail === 2 && !multiPick) { renaming = u.id; renderList(); } else clickRow(o, e); },
     oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); if (!selection.includes(o)) select(expand(o)); shapeMenu(e.clientX, e.clientY, o); },
     ondragstart: e => { e.dataTransfer.setData('text/row', u.id); if (!selection.includes(o)) selection = expand(o); } },
     el('i', { style: `background:${u.hole ? 'repeating-linear-gradient(45deg,#999 0 3px,#ddd 3px 6px)' : u.color}` }),
@@ -445,7 +453,7 @@ function renderProps(live) {
       numberField('Grid size (mm)', settings.grid, v => { settings.grid = Math.round(v / 20) * 20; buildGrid(); saveSettings(); renderProps(); }, { min: 40, max: 2000, step: 20 }),
       numberField('Snap (mm, 0 = off)', settings.snap, v => { settings.snap = v; applySnap(); saveSettings(); }, { min: 0, max: 50, step: .5 }),
       ...['hover:Show sizes when pointing at shapes', 'edges:Show edges', 'wire:Wireframe'].map(s => { const [k, t] = s.split(':'); const c = el('input', { type: 'checkbox', checked: settings[k], onchange: () => { settings[k] = c.checked; saveSettings(); objects().forEach(o => { styleMat(o.material, o.userData); decorate(o); }); } }); return el('label', { class: 'check' }, c, t); })),
-      el('p', { class: 'muted' }, 'Click a shape to edit it. Shift+click selects several.'));
+      el('p', { class: 'muted' }, 'Click a shape to edit it. To select several, use Multi-select or Shift+click.'));
     return;
   }
   const one = selection.length === 1 ? selection[0] : null, u = selection[0].userData;
@@ -680,7 +688,7 @@ function drawDialog(spin) {
   paint();
 }
 function helpDialog() {
-  const rows = [['Look around', 'Drag empty space to turn · right-drag to pan · scroll to zoom'], ['Select', 'Click · Shift+click for more · Ctrl+A all · Esc none'], ['Move / Rotate / Resize', 'V drag · M move · R rotate · S resize'], ['Make a hole', 'Press Hole (H), click a surface, drag the dots to move or resize'], ['Holes', 'In Hole mode: Ctrl+C copy, Ctrl+V paste under the mouse, Ctrl+D duplicate. Choose a pattern in the side panel'], ['Zoom', 'Scroll wheel, or the + and − buttons'], ['Copy', 'Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D duplicate'], ['Right-click', 'Menu with rename, folders, copy, My models and more (F2 renames)'], ['Physics', 'Press Physics to drop and test your model. Stop puts it all back'], ['Animate', 'Press Animate, slide to a time, move a shape. Space plays'], ['History', 'Ctrl+Z undo · Ctrl+Y redo'], ['Arrange', 'Ctrl+G group · Ctrl+E combine · F drop to floor · Arrows nudge · PgUp/PgDn lift'], ['Views', '1 front · 2 right · 3 top · 0 angled · Home zoom to fit'], ['Save', 'Ctrl+S']];
+  const rows = [['Look around', 'Drag empty space to turn · right-drag to pan · scroll to zoom'], ['Select', 'Click · Multi-select button or Shift+click for more · Ctrl+A all · Esc none'], ['Move / Rotate / Resize', 'V drag · M move · R rotate · S resize'], ['Make a hole', 'Press Hole (H), click a surface, drag the dots to move or resize'], ['Holes', 'In Hole mode: Ctrl+C copy, Ctrl+V paste under the mouse, Ctrl+D duplicate. Choose a pattern in the side panel'], ['Zoom', 'Scroll wheel, or the + and − buttons'], ['Copy', 'Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D duplicate'], ['Right-click', 'Menu with rename, folders, copy, My models and more (F2 renames)'], ['Physics', 'Press Physics to drop and test your model. Stop puts it all back'], ['Animate', 'Press Animate, slide to a time, move a shape. Space plays'], ['History', 'Ctrl+Z undo · Ctrl+Y redo'], ['Arrange', 'Ctrl+G group · Ctrl+E combine · F drop to floor · Arrows nudge · PgUp/PgDn lift'], ['Views', '1 front · 2 right · 3 top · 0 angled · Home zoom to fit'], ['Save', 'Ctrl+S']];
   dialog('How to use it', el('dl', {}, ...rows.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])));
 }
 
@@ -1378,8 +1386,8 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'hole' && !measure.on) return holePointerDown(e);
   if (tc.axis && tc.object) return;
   pointerRay(e); const h = !measure.on && hit();
-  press = { x: e.clientX, y: e.clientY, obj: h?.object, multi: e.shiftKey || e.ctrlKey || e.metaKey, moved: false };
-  if (h && !press.multi && !h.object.userData.locked) {
+  press = { x: e.clientX, y: e.clientY, obj: h?.object, multi: multiPick || e.shiftKey || e.ctrlKey || e.metaKey, moved: false };
+  if (h && !h.object.userData.locked && (!press.multi || (multiPick && selection.includes(h.object)))) {
     orbit.enabled = false; canvas.setPointerCapture(e.pointerId);
     if (!selection.includes(h.object)) select(expand(h.object));
     press.z = h.point.z; press.start = h.point.clone();
@@ -1453,7 +1461,7 @@ function thumbnails() {
 }
 function closeDrawers() { document.body.classList.remove('show-left', 'show-right'); }
 
-const actions = { home: () => showHome(), physics: startPhysics, animate: enterAnim, zoomin: () => zoomBy(.8), zoomout: () => zoomBy(1.25), new: newProject, open: () => $('#file').click(), save: saveDialog, export: exportDialog, undo, redo, help: helpDialog, text: textDialog, draw: () => drawDialog(false), spin: () => drawDialog(true), image: () => $('#imgfile').click(), measure: toggleMeasure, ortho: toggleOrtho,
+const actions = { multi: toggleMulti, pickall: selectAll, picknone: () => select([]), home: () => showHome(), physics: startPhysics, animate: enterAnim, zoomin: () => zoomBy(.8), zoomout: () => zoomBy(1.25), new: newProject, open: () => $('#file').click(), save: saveDialog, export: exportDialog, undo, redo, help: helpDialog, text: textDialog, draw: () => drawDialog(false), spin: () => drawDialog(true), image: () => $('#imgfile').click(), measure: toggleMeasure, ortho: toggleOrtho,
   theme: () => { settings.dark = !settings.dark; saveSettings(); applyTheme(); objects().forEach(paintEdges); },
   fit: () => fit(), top: () => fit([0, -.001, 1]), front: () => fit([0, -1, 0]), side: () => fit([1, 0, 0]), iso: () => fit([.7, -1, .8]),
   left: () => { document.body.classList.toggle('show-left'); document.body.classList.remove('show-right'); }, right: () => { document.body.classList.toggle('show-right'); document.body.classList.remove('show-left'); } };
