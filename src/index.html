@@ -8,7 +8,7 @@
 :root{--bg:#fff;--bg2:#f3f5f9;--line:#dde2ec;--ink:#1d2433;--mute:#6b7488;--acc:#2f6fe0;--accink:#fff;--danger:#c83c48}
 :root[data-theme=dark]{--bg:#222734;--bg2:#2b3140;--line:#3a4254;--ink:#e8ecf5;--mute:#9aa4ba;--acc:#5b93ff;--accink:#0d1220;--danger:#ff7a85;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{overscroll-behavior:none;margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 [hidden]{display:none!important}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
@@ -117,6 +117,8 @@ input.rename{flex:1;width:auto;padding:1px 4px!important}
 .animating #hint,.animating #empty{display:none}
 .sim #left,.sim #tools,.sim #listwrap,.sim #top{opacity:.45;pointer-events:none}
 @media(min-width:861px) and (max-width:1500px){#views{top:auto;bottom:34px;max-width:calc(100% - 20px)} #empty,#dist{bottom:90px} .animating #views{bottom:110px}}
+html{position:fixed;inset:0;width:100%;touch-action:manipulation}
+aside,#home,dialog,#menu,#timeline{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 </style>
 </head>
 <body>

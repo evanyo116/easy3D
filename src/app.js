@@ -715,6 +715,12 @@ view.addEventListener('wheel', e => {
   let d = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1) * (e.ctrlKey ? 8 : 1);
   zoomBy(Math.exp(Math.max(-240, Math.min(240, d)) * .0015));
 }, { capture: true, passive: false });
+/* iPad Safari: stop a downward swipe on the page itself from pulling to refresh. Scrollable panels still scroll. */
+addEventListener('touchmove', e => {
+  if (e.touches.length > 1 || e.target.closest?.('aside,#home,dialog,#menu,input[type=range]')) { if (e.touches.length > 1) e.preventDefault(); return; }
+  if (!e.target.closest?.('#top')) e.preventDefault();
+}, { passive: false });
+for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, e => e.preventDefault());
 for (const t of ['selectstart', 'dragstart']) view.addEventListener(t, e => e.preventDefault());
 canvas.addEventListener('mousedown', e => e.preventDefault());
 function toggleOrtho() {
