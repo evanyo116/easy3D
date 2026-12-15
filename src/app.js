@@ -70,7 +70,7 @@ function decorate(m) {
   l.raycast = () => {}; m.add(l); paintEdges(m);
 }
 function paintEdges(m) { const l = m.children[0]; if (!l) return; const on = selection.includes(m); l.material.color.set(on ? (settings.dark ? '#ffffff' : '#0b2a6f') : '#000000'); l.material.transparent = true; l.material.opacity = on ? 1 : .18; }
-const record = m => { const r = anim.on && anim.rest.get(m.userData.id); return { u: structuredClone(m.userData), p: (r ? r.p : m.position).toArray(), q: (r ? r.q : m.quaternion).toArray(), s: (r ? r.s : m.scale).toArray() }; };
+const record = m => { const r = anim.on && anim.rest.get(m.userData.id); const u = structuredClone(m.userData); if (r) { u.color = r.color; u.opacity = r.opacity; } return { u, p: (r ? r.p : m.position).toArray(), q: (r ? r.q : m.quaternion).toArray(), s: (r ? r.s : m.scale).toArray() }; };
 let folders = [], duration = 4;
 const anim = { on: false, t: 0, playing: false, loop: true, rest: new Map(), shown: new Map(), rec: null };
 const modded = u => !!(u.cuts?.length || u.hollow);
@@ -1265,23 +1265,28 @@ canvas.addEventListener('pointermove', e => { if (sim?.grab) { pointerRay(e); ra
 
 /* ================= animation ================= */
 const bar = $('#timeline');
-const poseOf = o => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z], s: o.scale.toArray() });
-function captureRest() { anim.rest = new Map(objects().map(o => [o.userData.id, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }])); }
+const hex3 = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const poseOf = o => ({ p: o.position.toArray(), r: [o.rotation.x, o.rotation.y, o.rotation.z], s: o.scale.toArray(), c: hex3(o.userData.color), o: [o.userData.opacity] });
+const restOf = o => ({ p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), color: o.userData.color, opacity: o.userData.opacity });
+function captureRest() { anim.rest = new Map(objects().map(o => [o.userData.id, restOf(o)])); }
+function setLook(o, color, opacity) { const u = o.userData; if (u.color === color && u.opacity === opacity) return; u.color = color; u.opacity = opacity; styleMat(o.material, u); }
 function sample(keys, t) {
   let i = keys.findIndex(k => k.t > t); if (i === 0) return keys[0]; if (i < 0) return keys[keys.length - 1];
   const a = keys[i - 1], b = keys[i]; let f = (t - a.t) / (b.t - a.t);
   if (b.ease !== 'linear') f = b.ease === 'in' ? f * f : b.ease === 'out' ? 1 - (1 - f) * (1 - f) : f * f * (3 - 2 * f);
-  const mix = n => a[n].map((v, j) => v + (b[n][j] - v) * f); return { p: mix('p'), r: mix('r'), s: mix('s') };
+  const mix = n => a[n].map((v, j) => v + (b[n][j] - v) * f), out = { p: mix('p'), r: mix('r'), s: mix('s') };
+  if (a.c && b.c) { out.c = mix('c'); out.o = mix('o'); } else if (a.c || b.c) { out.c = (a.c || b.c); out.o = (a.o || b.o); }
+  return out;
 }
 function applyAnim() {
   for (const o of objects()) {
     const rest = anim.rest.get(o.userData.id), keys = o.userData.anim;
-    if (keys?.length) { const k = sample(keys, anim.t); o.position.fromArray(k.p); o.rotation.set(...k.r); o.scale.fromArray(k.s); }
-    else if (rest) { o.position.copy(rest.p); o.quaternion.copy(rest.q); o.scale.copy(rest.s); }
+    if (keys?.length) { const k = sample(keys, anim.t); o.position.fromArray(k.p); o.rotation.set(...k.r); o.scale.fromArray(k.s); if (k.c) setLook(o, '#' + new THREE.Color(k.c[0], k.c[1], k.c[2]).getHexString(), Math.max(.1, Math.min(1, k.o[0]))); else if (rest) setLook(o, rest.color, rest.opacity); }
+    else if (rest) { o.position.copy(rest.p); o.quaternion.copy(rest.q); o.scale.copy(rest.s); setLook(o, rest.color, rest.opacity); }
     anim.shown.set(o.userData.id, poseOf(o));
   }
 }
-const same = (a, b) => ['p', 'r', 's'].every(n => a[n].every((v, i) => Math.abs(v - b[n][i]) < 1e-4));
+const same = (a, b) => ['p', 'r', 's', 'c', 'o'].every(n => a[n].every((v, i) => Math.abs(v - b[n][i]) < 1e-3));
 function setKey(o, t, pose, ease) {
   const keys = o.userData.anim ||= [];
   const near = keys.filter(k => k.t <= t).pop() || keys[0];
@@ -1290,13 +1295,13 @@ function setKey(o, t, pose, ease) {
   const key = { t: old >= 0 ? keys[old].t : t, ...pose, ...(ease ? { ease } : {}) };
   if (old >= 0) keys[old] = key; else { keys.push(key); keys.sort((a, b) => a.t - b.t); }
 }
-function restPose(o) { const r = anim.rest.get(o.userData.id), e = new THREE.Euler().setFromQuaternion(r.q); return { p: r.p.toArray(), r: [e.x, e.y, e.z], s: r.s.toArray() }; }
+function restPose(o) { const r = anim.rest.get(o.userData.id), e = new THREE.Euler().setFromQuaternion(r.q); return { p: r.p.toArray(), r: [e.x, e.y, e.z], s: r.s.toArray(), c: hex3(r.color), o: [r.opacity] }; }
 /* called on every change while animating: whatever moved gets a keyframe at the current time */
 function recordKeys() {
   let did = false;
   for (const o of objects()) {
     const id = o.userData.id;
-    if (!anim.rest.has(id)) { anim.rest.set(id, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }); anim.shown.set(id, poseOf(o)); continue; }
+    if (!anim.rest.has(id)) { anim.rest.set(id, restOf(o)); anim.shown.set(id, poseOf(o)); continue; }
     const now = poseOf(o), was = anim.shown.get(id);
     if (!was || same(now, was)) continue;
     if (!o.userData.anim?.length && anim.t > .05) setKey(o, 0, restPose(o));
@@ -1320,13 +1325,13 @@ function enterAnim() {
 }
 function exitAnim() {
   if (!anim.on) return; anim.playing = false; anim.rec?.stop();
-  for (const o of objects()) { const r = anim.rest.get(o.userData.id); if (r) { o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); } }
+  for (const o of objects()) { const r = anim.rest.get(o.userData.id); if (r) { o.position.copy(r.p); o.quaternion.copy(r.q); o.scale.copy(r.s); setLook(o, r.color, r.opacity); } }
   anim.on = false; document.body.classList.remove('animating'); bar.hidden = true; $('#animbtn').setAttribute('aria-pressed', false); attach(); renderProps(); hint('');
 }
 function preset(name) {
   if (!need()) return; const D = duration;
   for (const o of selection) {
-    const base = restPose(o), h = Math.max(15, sizeOf(o).h), at = (dz = 0, turn = 0, k = 1, dx = 0) => ({ p: [base.p[0] + dx, base.p[1], base.p[2] + dz], r: [base.r[0], base.r[1], base.r[2] + turn], s: base.s.map(v => v * k) });
+    const base = restPose(o), h = Math.max(15, sizeOf(o).h), at = (dz = 0, turn = 0, k = 1, dx = 0) => ({ p: [base.p[0] + dx, base.p[1], base.p[2] + dz], r: [base.r[0], base.r[1], base.r[2] + turn], s: base.s.map(v => v * k), c: base.c, o: base.o });
     o.userData.anim = [];
     const add = (t, pose, ease) => o.userData.anim.push({ t: t * D, ...pose, ...(ease ? { ease } : {}) });
     if (name === 'spin') { add(0, at()); add(1, at(0, Math.PI * 2), 'linear'); }
