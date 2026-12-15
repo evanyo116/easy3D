@@ -1,6 +1,6 @@
 # Easy3D
 
-A simple 3D modelling app in a single HTML file. Download `index.html` and open it in Chrome or Edge. It works offline.
+A simple 3D modelling app in a single HTML file. Download `index.html` and open it in Chrome or Edge. It works offline, too.
 
 ## Features
 - Ready-made shapes, 3D text, drawn and spun shapes, picture to relief
